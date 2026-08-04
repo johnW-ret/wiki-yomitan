@@ -167,6 +167,21 @@ let ``・ in parens separates alternate readings unless the term itself has ・`
         (Wikitext.findTermReading "大塚・歳勝土遺跡" "大塚・歳勝土遺跡（おおつか・さいかちどいせき）は遺跡。").Value.Value
     )
 
+// ---- Readingless-redirect drop policy ----
+
+[<Fact>]
+let ``readingless redirects are dropped exactly when they contain kanji`` () =
+    // readingless kanji redirect → dropped (reading is in a kokugo dict anyway,
+    // and it would outrank shorter reading-bearing terms in longest-match OCR)
+    Assert.False(Program.keepRedirect "心因性疾患" "")
+    Assert.False(Program.keepRedirect "翡翠" "")
+    Assert.False(Program.keepRedirect "下剋上" "")
+    // a redirect that carries its own reading is always kept
+    Assert.True(Program.keepRedirect "心因性疾患" "しんいんせいしっかん")
+    // kana/latin terms are self-reading; an empty reading is expected → kept
+    Assert.True(Program.keepRedirect "アラビア" "")
+    Assert.True(Program.keepRedirect "ISO" "")
+
 // ---- Dump page classification ----
 
 let private dumpXml =

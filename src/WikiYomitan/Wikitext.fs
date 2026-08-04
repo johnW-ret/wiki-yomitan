@@ -314,7 +314,7 @@ let private extractReading (gloss: string) =
     let openIdx = gloss.IndexOf '（'
     if openIdx > 60 then None else readingFromParens false gloss openIdx
 
-let private isKanji (c: char) =
+let isKanji (c: char) =
     (c >= '一' && c <= '鿿') || (c >= '㐀' && c <= '䶿') || c = '々' || c = '〆'
 
 // Letters only: ・ (U+30FB) and ゠ (U+30A0) are punctuation despite living

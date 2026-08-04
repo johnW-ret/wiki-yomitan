@@ -18,6 +18,20 @@ let private lookupTerm (title: string) =
     let stripped = disambigSuffix.Replace(title, "")
     if stripped.Length > 0 then stripped else title
 
+/// Whether a redirect entry earns its place. A redirect with a reading is
+/// always kept (the payoff case: 周濠【しゅうごう】, mined from 周溝's lead). A
+/// readingless redirect is kept only when it is self-reading — a kana/latin
+/// term whose surface already *is* its reading (ISO, アラビア語). A readingless
+/// term containing kanji is dropped: whether its reading is inferrable from the
+/// parts (心因性疾患) or it is a genuinely rare word (翡翠, 下剋上, 饂飩), a proper
+/// kokugo dictionary already carries the reading — while as a long readingless
+/// entry it would outrank the shorter reading-bearing terms it contains in the
+/// app's longest-match OCR. (Measured against the installed 旺文社/大辞泉/大辞林/
+/// 日国 dictionaries, the readingless-kanji redirects unique to Wikipedia were
+/// proper nouns and kyūjitai variants of covered words, not vocabulary.)
+let keepRedirect (term: string) (reading: string) =
+    reading <> "" || not (Seq.exists Wikitext.isKanji term)
+
 type private Options =
     { OutputPath: string
       DumpDate: string
@@ -109,15 +123,16 @@ let main argv =
                         |> Option.map _.Value
                         |> Option.defaultValue ""
 
-                    yield
-                        { Yomitan.Term = term
-                          Yomitan.Reading = reading
-                          Yomitan.ArticleTitle = source
-                          // the target's gloss whole: it is already sentence-
-                          // bounded at maxGlossLength, and cutting it shorter
-                          // can drop exactly the variant sentence that mentions
-                          // this redirect (周濠 in 周溝's lead)
-                          Yomitan.Kind = Yomitan.RedirectEntry(resolved, record.Gloss) }
+                    if keepRedirect term reading then
+                        yield
+                            { Yomitan.Term = term
+                              Yomitan.Reading = reading
+                              Yomitan.ArticleTitle = source
+                              // the target's gloss whole: it is already sentence-
+                              // bounded at maxGlossLength, and cutting it shorter
+                              // can drop exactly the variant sentence that mentions
+                              // this redirect (周濠 in 周溝's lead)
+                              Yomitan.Kind = Yomitan.RedirectEntry(resolved, record.Gloss) }
         }
 
     let total =
