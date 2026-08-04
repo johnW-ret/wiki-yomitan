@@ -182,6 +182,26 @@ let ``readingless redirects are dropped exactly when they contain kanji`` () =
     Assert.True(Program.keepRedirect "アラビア" "")
     Assert.True(Program.keepRedirect "ISO" "")
 
+[<Fact>]
+let ``a solid full-name term recovers a reading the lead writes spaced`` () =
+    // 姓名 redirect (北野武) vs the lead's spaced 姓 名（せい めい）
+    Assert.Equal("きたのたけし", (Wikitext.findTermReading "北野武" "本名、北野 武（きたの たけし）。").Value.Value)
+    Assert.Equal(
+        "しょうだみちこ",
+        (Wikitext.findTermReading "正田美智子" "旧氏名は正田 美智子（しょうだ みちこ）である。").Value.Value
+    )
+    // ideographic space between name parts works too
+    Assert.Equal("なかむらはんじろう", (Wikitext.findTermReading "中村半次郎" "中村　半次郎（なかむら はんじろう）。").Value.Value)
+
+[<Fact>]
+let ``the spaced fallback still refuses embeddings and absent terms`` () =
+    // embedded in a longer name: 中央競馬会 inside 日本 中央競馬会 must stay None
+    Assert.True((Wikitext.findTermReading "中央競馬会" "日本 中央競馬会（にっぽんちゅうおうけいばかい）。").IsNone)
+    // a term the lead never spells (even spaced) is not fabricated
+    Assert.True((Wikitext.findTermReading "山田太郎" "本名、北野 武（きたの たけし）。").IsNone)
+    // a spaced match with no reading paren yields nothing
+    Assert.True((Wikitext.findTermReading "北野武" "北野 武は日本の映画監督である。").IsNone)
+
 // ---- Dump page classification ----
 
 let private dumpXml =

@@ -368,7 +368,49 @@ let findTermReading (term: string) (gloss: string) : Reading option =
             | Some r -> Some r
             | None -> searchFrom (i + term.Length)
 
-    if term.Length = 0 then None else searchFrom 0
+    // Fallback for the 姓名 convention: a redirect title spells a full name
+    // solid (北野武), but the lead writes it spaced (北野 武（きたの たけし）), so
+    // the exact search above misses it. Match the term across at most one space
+    // (regular or ideographic) between characters; only a match that actually
+    // consumed a space is a new hit (exact hits are already handled). The
+    // reading paren and embedding guards are applied exactly as above, so this
+    // only ever *recovers* a source-stated reading, never invents one.
+    let spacedMatchEnd start =
+        let mutable ti = 0
+        let mutable gi = start
+        let mutable ok = true
+
+        while ok && ti < term.Length do
+            if gi < gloss.Length && gloss.[gi] = term.[ti] then
+                gi <- gi + 1
+                ti <- ti + 1
+            elif ti > 0
+                 && gi + 1 < gloss.Length
+                 && (gloss.[gi] = ' ' || gloss.[gi] = '　')
+                 && gloss.[gi + 1] = term.[ti] then
+                gi <- gi + 2
+                ti <- ti + 1
+            else
+                ok <- false
+
+        if ok then gi else -1
+
+    let rec spacedFrom (start: int) =
+        match gloss.IndexOf(term.[0], start) with
+        | -1 -> None
+        | i ->
+            let e = spacedMatchEnd i
+            // e > i + term.Length means at least one space was consumed
+            match (if e > i + term.Length && not (embedded i) then readingFromParens splitDots gloss e else None) with
+            | Some r -> Some r
+            | None -> spacedFrom (i + 1)
+
+    if term.Length = 0 then
+        None
+    else
+        match searchFrom 0 with
+        | Some r -> Some r
+        | None -> spacedFrom 0
 
 /// How much raw wikitext to look at. Leads sit behind (sometimes very large)
 /// infoboxes, so this must comfortably exceed common infobox sizes.
